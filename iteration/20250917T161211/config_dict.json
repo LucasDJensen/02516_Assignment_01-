@@ -1,0 +1,71 @@
+{
+  "model": {
+    "class_name": "SimpleCNN",
+    "total_parameters": 27841,
+    "trainable_parameters": 27841,
+    "architecture": "SimpleCNN(\n  (features): Sequential(\n    (0): Conv2d(3, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1))\n    (1): ReLU()\n    (2): MaxPool2d(kernel_size=2, stride=2, padding=0, dilation=1, ceil_mode=False)\n    (3): Conv2d(32, 64, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1))\n    (4): ReLU()\n    (5): MaxPool2d(kernel_size=2, stride=2, padding=0, dilation=1, ceil_mode=False)\n  )\n  (classifier): Sequential(\n    (0): AdaptiveAvgPool2d(output_size=1)\n    (1): Flatten(start_dim=1, end_dim=-1)\n    (2): Linear(in_features=64, out_features=128, bias=True)\n    (3): ReLU()\n    (4): Dropout(p=0.5, inplace=False)\n    (5): Linear(in_features=128, out_features=1, bias=True)\n  )\n)",
+    "state_dict_keys": [
+      "features.0.weight",
+      "features.0.bias",
+      "features.3.weight",
+      "features.3.bias",
+      "classifier.2.weight",
+      "classifier.2.bias",
+      "classifier.5.weight",
+      "classifier.5.bias"
+    ]
+  },
+  "optimizer": {
+    "class_name": "Adam",
+    "state_dict": {
+      "state": {},
+      "param_groups": [
+        {
+          "lr": 0.001,
+          "betas": [
+            0.9,
+            0.999
+          ],
+          "eps": 1e-08,
+          "weight_decay": 0,
+          "amsgrad": false,
+          "maximize": false,
+          "foreach": null,
+          "capturable": false,
+          "differentiable": false,
+          "fused": null,
+          "decoupled_weight_decay": false,
+          "params": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ]
+        }
+      ]
+    }
+  },
+  "criterion": {
+    "class_name": "BCEWithLogitsLoss",
+    "parameters": {
+      "training": true,
+      "reduction": "mean"
+    }
+  },
+  "training_config": {
+    "batch_size": 64,
+    "image_size": 128,
+    "device": "cuda",
+    "num_epochs": 10
+  },
+  "data_config": {
+    "train_dataset_size": 2047,
+    "test_dataset_size": 1862,
+    "train_transforms": "Compose(\n    Resize(size=(128, 128), interpolation=bilinear, max_size=None, antialias=True)\n    ToTensor()\n)",
+    "test_transforms": "Compose(\n    Resize(size=(128, 128), interpolation=bilinear, max_size=None, antialias=True)\n    ToTensor()\n)"
+  }
+}

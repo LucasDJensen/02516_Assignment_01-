@@ -1,4 +1,5 @@
 import glob
+import json
 import os
 import pickle
 from pathlib import Path
@@ -89,6 +90,53 @@ model = SimpleCNN()
 model.to(device)
 criterion = nn.BCEWithLogitsLoss()
 optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
+
+
+# Create configuration dictionary by extracting from actual code objects
+config_dict = {
+    'model': {
+        'class_name': model.__class__.__name__,
+        'total_parameters': sum(p.numel() for p in model.parameters()),
+        'trainable_parameters': sum(p.numel() for p in model.parameters() if p.requires_grad),
+        'architecture': str(model),
+        'state_dict_keys': list(model.state_dict().keys())
+    },
+    'optimizer': {
+        'class_name': optimizer.__class__.__name__,
+        'state_dict': optimizer.state_dict(),
+    },
+    'criterion': {
+        'class_name': criterion.__class__.__name__,
+        'parameters': {k: v for k, v in criterion.__dict__.items() if not k.startswith('_')}
+    },
+    'training_config': {
+        'batch_size': batch_size,
+        'image_size': size,
+        'device': str(device),
+        'num_epochs': 10  # This will be passed to train function
+    },
+    'data_config': {
+        'train_dataset_size': len(trainset),
+        'test_dataset_size': len(testset),
+        'train_transforms': str(train_transform),
+        'test_transforms': str(test_transform)
+    }
+}
+
+# Save configuration dictionary before training
+
+def make_json_serializable(obj):
+    if isinstance(obj, torch.Tensor):
+        return obj.tolist()
+    if isinstance(obj, torch.nn.Parameter):
+        return obj.detach().cpu().tolist()
+    raise TypeError(f"Object of type {obj.__class__.__name__} is not JSON serializable")
+
+_utils.iteration_dir.joinpath('config_dict.json').write_text(
+    json.dumps(config_dict, default=make_json_serializable, indent=2)
+)
+
+
 
 def train(model, optimizer, num_epochs=10):
     out_dict = {'train_acc': [], 'test_acc': [], 'train_loss': [], 'test_loss': []}

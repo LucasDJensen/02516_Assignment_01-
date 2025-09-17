@@ -7,3 +7,11 @@ folder should be located as file structure
   - [IDLCV_Project_1_hotdog.ipynb](IDLCV_Project_1_hotdog.ipynb)
   - README.md
   - ...
+
+
+# Train a model in an iteration
+The script called `script.py` is used to train a model and will produce a timestamp folder in the `iteration` folder (program will create everything for it)
+
+`_utils.py` contains some helper functions for copying files and creating folders.
+
+`view_results.ipynb` contains a notebook to view the results of the models in each iteration folder.

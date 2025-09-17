@@ -50,7 +50,15 @@ class Hotdog_NotHotdog(torch.utils.data.Dataset):
         return X, y
 
 size = 128
-train_transform = transforms.Compose([transforms.Resize((size, size)), transforms.ToTensor()])
+train_transform = transforms.Compose([
+    transforms.Resize((size, size)),
+    transforms.RandomHorizontalFlip(),
+    transforms.RandomRotation(15),
+    transforms.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2),
+    transforms.RandomResizedCrop(size, scale=(0.8, 1.0)),
+    transforms.ToTensor()
+])
+
 test_transform = transforms.Compose([transforms.Resize((size, size)), transforms.ToTensor()])
 
 batch_size = 64
@@ -66,18 +74,29 @@ class SimpleCNN(nn.Module):
         self.features = nn.Sequential(
             nn.Conv2d(3, 32, kernel_size=3, padding=1),
             nn.ReLU(),
+            nn.Conv2d(32, 32, kernel_size=3, padding=1),
+            nn.BatchNorm2d(32),   # BN after conv
+            nn.ReLU(),
             nn.MaxPool2d(2, 2),
             nn.Conv2d(32, 64, kernel_size=3, padding=1),
+            nn.ReLU(),
+            nn.Conv2d(64, 64, kernel_size=3, padding=1),
+            nn.BatchNorm2d(64),   # BN after conv
+            nn.ReLU(),
+            nn.MaxPool2d(2, 2),
+            nn.Conv2d(64, 128, kernel_size=3, padding=1),
+            nn.BatchNorm2d(128),   # BN after conv
             nn.ReLU(),
             nn.MaxPool2d(2, 2)
         )
         self.classifier = nn.Sequential(
             nn.AdaptiveAvgPool2d(1),
             nn.Flatten(),
-            nn.Linear(64, 128),
+            nn.Linear(128, 256),
+            nn.BatchNorm1d(256),  # BN in fully connected too
             nn.ReLU(),
-            nn.Dropout(0.5),
-            nn.Linear(128, 1)   # no Sigmoid here!
+            nn.Dropout(0.3),
+            nn.Linear(256, 1)   # no Sigmoid here!
         )
 
     def forward(self, x):
@@ -89,7 +108,10 @@ class SimpleCNN(nn.Module):
 model = SimpleCNN()
 model.to(device)
 criterion = nn.BCEWithLogitsLoss()
-optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
+optimizer = torch.optim.Adam(model.parameters(), lr=0.001, weight_decay=1e-4)
+scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+    optimizer, mode='min', factor=0.5, patience=3
+)
 
 
 # Create configuration dictionary by extracting from actual code objects
@@ -138,7 +160,7 @@ _utils.iteration_dir.joinpath('config_dict.json').write_text(
 
 
 
-def train(model, optimizer, num_epochs=10):
+def train(model, optimizer, scheduler, num_epochs=10):
     out_dict = {'train_acc': [], 'test_acc': [], 'train_loss': [], 'test_loss': []}
 
     for epoch in tqdm(range(num_epochs), unit='epoch'):
@@ -178,15 +200,23 @@ def train(model, optimizer, num_epochs=10):
         out_dict['train_loss'].append(np.mean(train_loss))
         out_dict['test_loss'].append(np.mean(test_loss))
 
+        # step the scheduler with latest test loss
+        scheduler.step(out_dict['test_loss'][-1])
+
         print(f"Epoch {epoch+1}/{num_epochs} | "
               f"Loss train: {out_dict['train_loss'][-1]:.3f} test: {out_dict['test_loss'][-1]:.3f} | "
-              f"Acc train: {out_dict['train_acc'][-1]*100:.1f}% test: {out_dict['test_acc'][-1]*100:.1f}%")
+              f"Acc train: {out_dict['train_acc'][-1]*100:.1f}% test: {out_dict['test_acc'][-1]*100:.1f}% | "
+              f"LR: {optimizer.param_groups[0]['lr']:.6f}")
 
     return out_dict
 
 
-out_dict = train(model, optimizer, num_epochs=10)
+out_dict = train(model, optimizer, scheduler, num_epochs=60)
 _utils.iteration_dir.joinpath('out_dict.pkl').write_bytes(pickle.dumps(out_dict))
+# Save model state and others to continue training later
+torch.save(model.state_dict(), _utils.iteration_dir.joinpath('model_state.pth'))
+torch.save(optimizer.state_dict(), _utils.iteration_dir.joinpath('optimizer_state.pth'))
+torch.save(scheduler.state_dict(), _utils.iteration_dir.joinpath('scheduler_state.pth'))
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
 
